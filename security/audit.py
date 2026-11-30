@@ -65,6 +65,46 @@ def advisory_scan(packages, core):
     return failures
 
 
+
+def verify_upgrade_candidate():
+    """One-time preflight: compare the exact published npm tarball with CDN assets."""
+    import io
+    import tarfile
+    version = "0.19.0"
+    npm = "@project516/ffmpeg-wasm-core"
+    registry = "https://registry.npmjs.org/@project516%2fffmpeg-wasm-core/" + version
+    with urlopen(registry, timeout=60) as response:
+        metadata = json.load(response)
+    if metadata["name"] != npm or metadata["version"] != version:
+        raise RuntimeError("Unexpected npm package metadata")
+    dist = metadata["dist"]
+    if not dist["tarball"].startswith("https://registry.npmjs.org/"):
+        raise RuntimeError("Unexpected tarball host")
+    with urlopen(dist["tarball"], timeout=90) as response:
+        if not response.geturl().startswith("https://registry.npmjs.org/"):
+            raise RuntimeError("Unexpected tarball redirect")
+        archive = response.read(100 * 1024 * 1024 + 1)
+    if len(archive) > 100 * 1024 * 1024:
+        raise RuntimeError("Tarball exceeds limit")
+    actual = "sha512-" + base64.b64encode(hashlib.sha512(archive).digest()).decode()
+    if actual not in dist["integrity"].split():
+        raise RuntimeError("npm tarball integrity mismatch")
+    if metadata.get("gitHead") and metadata["gitHead"] != "335efe9af1301ef0ae342844a818f37c93963863":
+        raise RuntimeError("Unexpected npm gitHead")
+    print("Candidate npm package verified; gitHead:", metadata.get("gitHead"))
+    with tarfile.open(fileobj=io.BytesIO(archive), mode="r:gz") as bundle:
+        for kind, filename in (("js", "ffmpeg-core.js"), ("wasm", "ffmpeg-core.wasm")):
+            path = "dist/umd/" + filename
+            member = bundle.getmember("package/" + path)
+            if not member.isfile() or member.size > 64 * 1024 * 1024:
+                raise RuntimeError("Unexpected package asset")
+            data = bundle.extractfile(member).read()
+            url = "https://cdn.jsdelivr.net/npm/" + npm + "@" + version + "/" + path
+            digest = "sha384-" + base64.b64encode(hashlib.sha384(data).digest()).decode()
+            verify_assets([{"url": url, "integrity": digest}])
+            print("CANDIDATE", kind, digest)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_mutually_exclusive_group()
@@ -75,6 +115,12 @@ def main():
     core = read_json("file-tools/core-manifest.json")
     if not arguments.advisories_only:
         verify_assets([*core["assets"].values(), *inventory["cdn"]])
+        verify_upgrade_candidate()
+    if not arguments.hashes_only:
+        print("Candidate advisory scan:")
+        candidate = {**core, "version": "0.19.0", "ffmpeg": "9.1", "ffmpegCommit": "74e4393595cf2b5857f0da925c4e0dd74ea306e5"}
+        candidate_failure = advisory_scan([], candidate)
+        print("Candidate advisory matches:", candidate_failure)
     if not arguments.hashes_only and advisory_scan(inventory["packages"], core):
         raise SystemExit(1)
 
