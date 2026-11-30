@@ -4,6 +4,14 @@
 
 [開啟 Office 萬用小工具](https://perryamos941-tech.github.io/office-tools/) · [開啟批量改名與影片工具](https://perryamos941-tech.github.io/office-tools/file-tools/)
 
+## v4.25
+
+影片核心升級至 Project516 0.19.0（FFmpeg 9.1）。更新前已驗證 npm 發行套件、CDN 雜湊及 OSV 查詢；保留既有隔離及輸入限制。[資安紀錄](SECURITY.md)。
+
+## v4.24
+
+加入 G.726 音訊限制、隔離 Worker 檔案大小及配置限制，以降低舊版 FFmpeg 已知風險。
+
 ## v4.23
 
 影片工具升級至 FFmpeg 9.0.2，處理區與頁面隔離並禁止網絡請求。[資安檢查及託管設定](SECURITY.md)。

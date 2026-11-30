@@ -26,8 +26,8 @@ available in this repository.
 The media pipeline restricts probing and conversion to MOV/MP4, Matroska/WebM,
 AVI and DHAV, and to the virtual file protocol. It declines detected encrypted
 ISO BMFF headers, removes dynamic HDR10+ frame metadata before encoding, and
-restarts stalled workers. OSV still lists advisories against the FFmpeg source
-commit. In particular, an upstream advisory may cover network or hardware
+restarts stalled workers. Previous OSV scans listed advisories against the FFmpeg 9.0.2 source
+commit; see the dated reviews below. In particular, an upstream advisory may cover network or hardware
 interfaces that are unavailable in this WebAssembly build. Application controls
 reduce reachability or impact and should be evaluated separately from upstream
 patch status.
@@ -48,7 +48,7 @@ processing paths.
 | CVE-2026-107676 | Open for this build. The worker filters dynamic HDR10+ frame side data before encoding. This does not establish that every parsing or serialization path is covered. An [upstream fix](https://code.ffmpeg.org/FFmpeg/FFmpeg/commit/2c2f6e96e31795ae95a8f8323a493ffbc493111f) is referenced by [NVD](https://nvd.nist.gov/vuln/detail/CVE-2026-107676). |
 | CVE-2026-107678 | Open for this build. The worker rejects detected encrypted ISO BMFF headers before passing input to FFmpeg. A watchdog terminates stalled workers, limiting the impact if a parsing error is encountered. See [NVD](https://nvd.nist.gov/vuln/detail/CVE-2026-107678). |
 
-At the time of review the registry's latest Project516 single-thread core was
+At the time of the November 16 review the registry's latest Project516 single-thread core was
 0.18.0. Reassess both open findings when a verifiable replacement build is
 available. Test DAV and MP4 input, fixed and rolling timestamps, and H.264/AAC
 output before adopting a replacement.
@@ -58,3 +58,9 @@ output before adopting a replacement.
 [Scheduled audit 45160476818](https://github.com/perryamos941-tech/office-tools/actions/runs/45160476818) passed asset integrity and reported twelve FFmpeg source advisories. The additional finding is CVE-2026-125064 in the G.726 decoder. The worker now inspects stream headers with FFprobe stream discovery disabled before any decoder-based probing or conversion, rejects G.726 streams, repeats the 128 MiB input cap in the isolated worker, and limits individual FFmpeg allocations to 128 MiB.
 
 The [OSV description](https://osv.dev/vulnerability/CVE-2026-125064) describes a 268435392-byte crafted G.726 chunk. These application controls reduce reachability while the upstream core version remains unchanged. All twelve upstream findings remain visible in the audit.
+
+## Follow-up (2026-11-30, v4.25)
+
+[Scheduled audit 46413403377](https://github.com/perryamos941-tech/office-tools/actions/runs/46413403377) passed CDN integrity but reported additional FFmpeg 9.0.2 source advisories. [Project516 v0.19.0](https://github.com/Project516/ffmpeg.wasm/releases/tag/v0.19.0), released November 23, builds FFmpeg 9.1 at commit `74e4393595cf2b5857f0da925c4e0dd74ea306e5` according to its tagged Dockerfile. The [upgrade preflight](https://github.com/perryamos941-tech/office-tools/actions/runs/46414892492) independently checked the npm tarball against registry SHA-512 metadata, compared both UMD assets with CDN bytes using SHA-384, and found no matching OSV advisories for the new npm version or FFmpeg commit. npm metadata did not provide gitHead; the upstream tag and Dockerfile establish the declared source version, not independent reproducible-build attestation.
+
+The website pins the new assets and hashes, updates both CSP allowlists and third-party notices, and retains the existing sandbox, protocol, input-size and codec restrictions. The normal audit still fails on any matching advisory; no finding is suppressed. No OSV match is not a guarantee of vulnerability-free code. Browser-level DAV, MP4, and timestamp regression tests remain necessary.
